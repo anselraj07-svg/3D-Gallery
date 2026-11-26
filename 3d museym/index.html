@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OUR BEST FRIENDS - 360° 3D PHOTO MUSEUM</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0d0f12;
+      color: #f4f6f8;
+      font-family: system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      user-select: none;
+    }
+
+    .hud {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      text-align: center;
+      background: rgba(18, 21, 27, 0.75);
+      backdrop-filter: blur(10px);
+      padding: 10px 20px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.12);
+      pointer-events: none;
+    }
+    .hud h1 { font-size: 1.1rem; letter-spacing: 2px; }
+    .hud p { font-size: 0.8rem; color: #b5bcc7; margin-top: 4px; }
+
+    .controls {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      gap: 10px;
+      background: rgba(18, 21, 27, 0.8);
+      backdrop-filter: blur(10px);
+      padding: 10px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    button {
+      background: #1f242d;
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.16);
+      padding: 8px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 0.82rem;
+    }
+    button:hover { background: #2d3543; }
+
+    .scene {
+      width: 100vw;
+      height: 100vh;
+      perspective: 1100px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+    }
+    .scene:active { cursor: grabbing; }
+
+    .room {
+      position: relative;
+      width: 760px;
+      height: 460px;
+      transform-style: preserve-3d;
+      transition: transform 0.06s linear;
+    }
+
+    .frame {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 190px;
+      margin-left: -95px;
+      margin-top: -125px;
+      background: #171a21;
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 14px;
+      padding: 10px;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.65);
+      backface-visibility: visible;
+      cursor: pointer;
+      text-align: center;
+    }
+    .frame img {
+      width: 100%;
+      height: 195px;
+      object-fit: cover;
+      border-radius: 9px;
+      display: block;
+    }
+    .frame .caption {
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: #e6ebf2;
+      line-height: 1.25;
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 20px;
+    }
+    .modal.open { display: flex; }
+    .modal-card {
+      max-width: 420px;
+      width: 100%;
+      background: #171a21;
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 16px;
+      padding: 14px;
+      text-align: center;
+    }
+    .modal-card img {
+      width: 100%;
+      max-height: 65vh;
+      object-fit: contain;
+      border-radius: 10px;
+    }
+    .modal-card p { margin-top: 12px; font-size: 0.95rem; }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <h1>OUR BEST FRIENDS</h1>
+    <p>Drag 360° to look around · Click any photo to zoom</p>
+  </div>
+
+  <div class="scene" id="scene">
+    <div class="room" id="room"></div>
+  </div>
+
+  <div class="controls">
+    <button id="autoBtn">Auto Spin: ON</button>
+    <button id="resetBtn">Reset View</button>
+  </div>
+
+  <div class="modal" id="modal">
+    <div class="modal-card">
+      <img id="modalImg" src="" alt="" />
+      <p id="modalCap"></p>
+    </div>
+  </div>
+
+  <script>
+    const memories = [
+      { src: "pic 1.jpeg", caption: "Enaku puducha white dress 🤍" },
+      { src: "pic 2.jpeg", caption: "Un pinnaadi olinjiruken paaru 🙈" },
+      { src: "pic 3.jpeg", caption: "Yaruku kiss kudukura 😂🙌" },
+      { src: "pic 4.jpeg", caption: "Siriya paarunga" },
+      { src: "pic 5.jpeg", caption: "Kolatha kutty 💗😚" },
+      { src: "pic 6.jpeg", caption: "Style la paruga 🫡😂" },
+      { src: "pic 7.jpeg", caption: "Sola onumila 🫠😮‍💨" }
+    ];
+
+    const room = document.getElementById("room");
+    const scene = document.getElementById("scene");
+    const modal = document.getElementById("modal");
+    const modalImg = document.getElementById("modalImg");
+    const modalCap = document.getElementById("modalCap");
+    const autoBtn = document.getElementById("autoBtn");
+    const resetBtn = document.getElementById("resetBtn");
+
+    const radius = 380;
+    let rotY = 0;
+    let rotX = -4;
+    let isDragging = false;
+    let startX = 0, startY = 0;
+    let autoSpin = true;
+
+    memories.forEach((item, i) => {
+      const angle = (360 / memories.length) * i;
+      const frame = document.createElement("div");
+      frame.className = "frame";
+      frame.style.transform = `rotateY(${angle}deg) translateZ(${radius}px)`;
+      frame.innerHTML = `
+        <img src="${item.src}" alt="${item.caption}">
+        <div class="caption">${item.caption}</div>
+      `;
+      frame.addEventListener("click", (e) => {
+        e.stopPropagation();
+        modalImg.src = item.src;
+        modalCap.textContent = item.caption;
+        modal.classList.add("open");
+      });
+      room.appendChild(frame);
+    });
+
+    function updateRoom() {
+      room.style.transform = `rotateX(${rotX}deg) rotateY(${rotY}deg)`;
+    }
+
+    scene.addEventListener("pointerdown", (e) => {
+      isDragging = true;
+      startX = e.clientX;
+      startY = e.clientY;
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      rotY += dx * 0.35;
+      rotX = Math.max(-25, Math.min(25, rotX - dy * 0.2));
+      startX = e.clientX;
+      startY = e.clientY;
+      updateRoom();
+    });
+
+    window.addEventListener("pointerup", () => { isDragging = false; });
+
+    autoBtn.addEventListener("click", () => {
+      autoSpin = !autoSpin;
+      autoBtn.textContent = `Auto Spin: ${autoSpin ? "ON" : "OFF"}`;
+    });
+
+    resetBtn.addEventListener("click", () => {
+      rotY = 0;
+      rotX = -4;
+      updateRoom();
+    });
+
+    modal.addEventListener("click", () => modal.classList.remove("open"));
+
+    function loop() {
+      if (autoSpin && !isDragging) {
+        rotY += 0.22;
+        updateRoom();
+      }
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+</html>
